@@ -5,6 +5,7 @@ A full-stack web application powered by a multimodal Large Language Model (LLM) 
 > Built with **Next.js**, **TypeScript**, and the **Vercel AI SDK**, using **Google Gemini** as the LLM.
 
 ---
+![App Screenshot](./public/nba-landing.png)
 
 ## 🧠 Features
 
