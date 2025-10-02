@@ -1,103 +1,213 @@
+"use client";
+
+import { useState, ChangeEvent, FormEvent, useEffect } from "react";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
+import { Bot, UploadCloud } from "lucide-react";
+import { NBACard } from "@/lib/schema";
 import Image from "next/image";
 
-export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+export default function HomePage() {
+  const [file, setFile] = useState<File | null>(null);
+  const [result, setResult] = useState<NBACard | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+  const handleFileChange = (
+    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) => {
+    const target = e.target;
+    if (
+      target instanceof HTMLInputElement &&
+      target.files &&
+      target.files.length > 0
+    ) {
+      const selectedFile = target.files[0];
+      setFile(selectedFile);
+
+      const url = URL.createObjectURL(selectedFile);
+      setPreviewUrl(url);
+    }
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!file) return;
+    setLoading(true);
+    setResult(null);
+    setError(null);
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+      const res = await fetch("/api/classify", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || data.error) {
+        setError(
+          JSON.stringify({
+            error: data.error || "error",
+            reason: data.reason || "Unknown reason",
+          })
+        );
+        return;
+      }
+
+      setResult(data);
+    } catch (err) {
+      console.error("Upload error:", err);
+      const error = err as Error;
+      setError(error.message || "An unexpected error occurred.");
+      setResult(null);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+      }
+    };
+  }, [previewUrl]);
+
+  return (
+    <div className="min-h-screen w-full bg-gradient-to-br from-indigo-900 via-slate-900 to-slate-800 text-slate-100 flex items-center justify-center px-6 py-12">
+      <div className="w-full max-w-7xl grid grid-cols-1 lg:grid-cols-2 gap-12">
+        {/* LEFT: Upload Form */}
+        <section className="flex flex-col justify-center">
+          {/* Title & Subtitle */}
+          <header className="mb-10 px-2 sm:px-0">
+            <h1 className="text-4xl sm:text-5xl font-extrabold leading-tight tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-purple-600">
+              AI-powered NBA Card Classifier
+            </h1>
+            <p className="mt-3 max-w-md text-slate-400 text-lg font-medium tracking-wide">
+              Upload your NBA card image to get a detailed classification.
+            </p>
+          </header>
+
+          {/* Card: Preview + Upload (hover) + Button */}
+          <form
+            onSubmit={handleSubmit}
+            className="bg-slate-800 border border-slate-700 rounded-2xl shadow-xl p-6 lg:p-8 flex flex-col gap-8 hover:shadow-indigo-700 transition-shadow duration-500"
+            aria-label="Upload and classify NBA card"
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+            {/* Preview with upload button overlay */}
+            <div className="relative group">
+              <div
+                className="bg-slate-900 border border-slate-700 rounded-xl shadow-inner flex items-center justify-center overflow-hidden transition-transform duration-300 hover:scale-[1.02]"
+                style={{ minHeight: "360px", maxHeight: "360px" }}
+              >
+                {previewUrl && file ? (
+                  file.type.startsWith("image/") ? (
+                    <Image
+                      src={previewUrl}
+                      alt="Uploaded NBA card preview"
+                      fill
+                      className="object-contain rounded-xl drop-shadow-lg"
+                    />
+                  ) : file.type === "application/pdf" ? (
+                    <iframe
+                      src={previewUrl}
+                      title="PDF Preview"
+                      className="w-full h-full rounded-xl"
+                    />
+                  ) : (
+                    <p className="text-slate-400 p-4 text-sm font-mono">
+                      Preview not available for this file type.
+                    </p>
+                  )
+                ) : (
+                  <Image
+                    src="/imgs/nba-card-placeholder.png"
+                    alt="Placeholder preview"
+                    width={300}
+                    height={360}
+                    className="opacity-30 object-contain w-3/4 h-auto"
+                  />
+                )}
+              </div>
+
+              {/* Centered upload button on hover */}
+              <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-xl">
+                <div className="w-2/3 sm:w-1/2 md:w-1/3">
+                  <Input
+                    type="file"
+                    accept="image/*,application/pdf"
+                    onChange={handleFileChange}
+                    variant="outline"
+                    fileLabel="Upload your card"
+                    icon={<UploadCloud size={20} />}
+                    size="md"
+                    className="cursor-pointer w-full"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Classify Button */}
+            <Button
+              type="submit"
+              variant="default"
+              size="lg"
+              isLoading={loading}
+              disabled={!file}
+              icon={<Bot size={22} />}
+              className="w-full tracking-wide shadow-md bg-gradient-to-r from-indigo-600 to-purple-700 hover:from-indigo-700 hover:to-purple-800 active:scale-95 transition-transform duration-150"
+              aria-label="Classify uploaded card"
+            >
+              {loading ? "Analyzing..." : "Classify"}
+            </Button>
+          </form>
+        </section>
+
+        {/* RIGHT: Classification Result */}
+        <section className="flex flex-col gap-10">
+          <div
+            className="bg-slate-800 border border-slate-700 rounded-2xl shadow-xl p-6 overflow-x-auto overflow-y-auto hover:shadow-indigo-700 transition-shadow duration-500 min-h-[735px] max-h-[735px] flex-1 flex flex-col"
+            aria-label="Classification results"
           >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+            <h2 className="text-2xl font-semibold mb-5 text-center lg:text-left tracking-wide">
+              Classification Result
+            </h2>
+            <pre className="text-sm sm:text-base font-mono whitespace-pre-wrap text-green-400 select-text min-h-[140px]">
+              {error ? (
+                <code className="text-red-400">{error}</code>
+              ) : result ? (
+                <code className="text-green-400">
+                  {JSON.stringify(result, null, 2)}
+                </code>
+              ) : (
+                <code className="text-slate-500">
+                  {`{
+  "player": "LeBron James",
+  "team": "Los Angeles Lakers",
+  "year": 2020,
+  "grade": "Mint 9",
+  "rarity": "Gold Holo",
+  "type": "Panini Prizm",
+  "subtype": "Base",
+  "description": "A 2020 Panini Prizm Gold Holo LeBron James card graded Mint 9 by PSA.",
+  "confidence": "98.7%",
+  "processing_time": "3.2 seconds",
+  "model_version": "v1.0.0",
+  "notes": "The model is highly confident in this classification based on visual features and text recognition.",
+  "warnings": "If the image quality is low or the card is heavily damaged, the classification accuracy may decrease.",
+  "disclaimer": "This classification is provided for informational purposes only and may not be 100% accurate."
+}`}
+                </code>
+              )}
+            </pre>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }
